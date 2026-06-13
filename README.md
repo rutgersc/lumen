@@ -162,7 +162,7 @@ Priority: CLI flag > config file > `LUMEN_THEME` env var > OS auto-detect.
 
 **Annotations**: Add review comments at three levels of granularity:
 - **Selection** — select lines with mouse, press `i` to annotate the selected range
-- **Hunk** — focus a hunk with `{`/`}`, press `i` to annotate the hunk
+- **Hunk** — focus a hunk with `{`/`}` (or `J`/`K`), press `i` to annotate the hunk
 - **File** — press `i` with no selection or hunk focus to annotate the whole file
 
 Annotated lines display a `▍` gutter indicator. Use `I` to view, edit, delete, copy, or export all annotations.
@@ -170,7 +170,7 @@ Annotated lines display a `▍` gutter indicator. Use `I` to view, edit, delete,
 #### Keybindings
 
 - `j/k` or arrow keys: Navigate
-- `{/}`: Jump between hunks
+- `{/}` or `J/K`: Jump between hunks (active hunk marked with a left border)
 - `w`: Toggle watch mode
 - `tab`: Toggle sidebar
 - `space`: Mark file as viewed

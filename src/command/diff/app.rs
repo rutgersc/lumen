@@ -1699,7 +1699,7 @@ fn run_app_internal(
                         KeyCode::PageUp => {
                             state.scroll = state.scroll.saturating_sub(20);
                         }
-                        KeyCode::Char('}') => {
+                        KeyCode::Char('}') | KeyCode::Char('J') => {
                             if !state.file_diffs.is_empty() {
                                 state.clear_selection(); // Clear selection on hunk navigation
                                 let hunks = state.get_hunks().to_vec();
@@ -1723,7 +1723,7 @@ fn run_app_internal(
                                 }
                             }
                         }
-                        KeyCode::Char('{') => {
+                        KeyCode::Char('{') | KeyCode::Char('K') => {
                             if !state.file_diffs.is_empty() {
                                 state.clear_selection(); // Clear selection on hunk navigation
                                 let hunks = state.get_hunks().to_vec();

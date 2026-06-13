@@ -1032,16 +1032,34 @@ fn is_in_ann_range(
 }
 
 /// Build the focus/annotation indicator span for a diff line.
+/// Where a line sits within the contiguous run of focused-hunk lines, so the
+/// left indicator can be drawn as a bracket (border) around the active hunk.
+#[derive(Clone, Copy)]
+enum FocusEdge {
+    Top,
+    Middle,
+    Bottom,
+    Single,
+}
+
 fn make_indicator_span(
-    in_focused: bool,
+    focus_edge: Option<FocusEdge>,
     in_annotation: bool,
     line_selected: bool,
     bg: Color,
     focus_style: Style,
     annotation_style: Style,
 ) -> Span<'static> {
-    let indicator = if in_focused {
-        Span::styled("▎", focus_style)
+    let indicator = if let Some(edge) = focus_edge {
+        let glyph = match edge {
+            FocusEdge::Top => "┏",
+            FocusEdge::Middle | FocusEdge::Single => "┃",
+            FocusEdge::Bottom => "┗",
+        };
+        Span::styled(
+            glyph,
+            focus_style.add_modifier(ratatui::style::Modifier::BOLD),
+        )
     } else if in_annotation {
         Span::styled("▍", annotation_style)
     } else {
@@ -1504,7 +1522,7 @@ pub fn render_diff(
             if let Some((num, text)) = &diff_line.new_line {
                 let mut spans: Vec<Span> = Vec::new();
                 spans.push(make_indicator_span(
-                    false,
+                    None,
                     in_annotation,
                     new_line_selected,
                     bg,
@@ -1679,7 +1697,7 @@ pub fn render_diff(
             if let Some((num, text)) = &diff_line.old_line {
                 let mut spans: Vec<Span> = Vec::new();
                 spans.push(make_indicator_span(
-                    false,
+                    None,
                     in_annotation,
                     old_line_selected,
                     bg,
@@ -1920,6 +1938,22 @@ pub fn render_diff(
         for (i, diff_line) in visible_lines.iter().enumerate() {
             let line_idx = scroll_usize + i;
             let in_focused = is_in_focused_hunk(line_idx, diff_line.change_type);
+            // Bracket the contiguous run of focused-hunk lines: corner at the
+            // top/bottom, heavy bar in between → a left border around the hunk.
+            let focus_edge = if in_focused {
+                let prev_focused = i > 0
+                    && is_in_focused_hunk(line_idx - 1, visible_lines[i - 1].change_type);
+                let next_focused = i + 1 < visible_lines.len()
+                    && is_in_focused_hunk(line_idx + 1, visible_lines[i + 1].change_type);
+                Some(match (prev_focused, next_focused) {
+                    (false, false) => FocusEdge::Single,
+                    (false, true) => FocusEdge::Top,
+                    (true, true) => FocusEdge::Middle,
+                    (true, false) => FocusEdge::Bottom,
+                })
+            } else {
+                None
+            };
             let hunk_viewed = is_line_in_viewed_hunk(line_idx, diff_line.change_type);
             let mut style = DiffLineStyle::for_change_type(diff_line.change_type, bg, t);
             if hunk_viewed {
@@ -1957,7 +1991,7 @@ pub fn render_diff(
             if old_area.is_some() {
                 let mut old_spans: Vec<Span> = Vec::new();
                 old_spans.push(make_indicator_span(
-                    in_focused,
+                    focus_edge,
                     old_in_annotation,
                     old_line_selected,
                     bg,
@@ -2064,7 +2098,7 @@ pub fn render_diff(
                 let mut new_spans: Vec<Span> = Vec::new();
                 if old_area.is_none() {
                     new_spans.push(make_indicator_span(
-                        in_focused,
+                        focus_edge,
                         new_in_annotation,
                         new_line_selected,
                         bg,

@@ -689,6 +689,32 @@ impl AppState {
         }
     }
 
+    /// Populate viewed-state from a persisted entry. `files` are filenames
+    /// (stable across reorders) → mapped to current indices; `hunks` are
+    /// already filename-keyed and copied as-is.
+    pub fn set_viewed_from_filenames(
+        &mut self,
+        files: HashSet<String>,
+        hunks: HashMap<String, HashSet<usize>>,
+    ) {
+        self.viewed_files = self
+            .file_diffs
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| files.contains(&f.filename))
+            .map(|(idx, _)| idx)
+            .collect();
+        self.viewed_hunks = hunks;
+    }
+
+    /// Current viewed files as filenames — the stable key for persistence.
+    pub fn viewed_filenames(&self) -> HashSet<String> {
+        self.viewed_files
+            .iter()
+            .filter_map(|&idx| self.file_diffs.get(idx).map(|f| f.filename.clone()))
+            .collect()
+    }
+
     /// Save current viewed files for the current commit (stacked mode only)
     pub fn save_stacked_viewed_files(&mut self) {
         if !self.stacked_mode {

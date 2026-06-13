@@ -795,6 +795,10 @@ impl VcsBackend for GitBackend {
     fn name(&self) -> &'static str {
         "git"
     }
+
+    fn common_dir(&self) -> Option<std::path::PathBuf> {
+        Some(self.repo.commondir().to_path_buf())
+    }
 }
 
 #[cfg(test)]

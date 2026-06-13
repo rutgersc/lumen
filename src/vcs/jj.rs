@@ -973,6 +973,12 @@ impl VcsBackend for JjBackend {
     fn name(&self) -> &'static str {
         "jj"
     }
+
+    fn common_dir(&self) -> Option<std::path::PathBuf> {
+        // jj has no git-worktree-style shared common dir; local viewed-state
+        // persistence is git-only for now.
+        None
+    }
 }
 
 #[cfg(test)]

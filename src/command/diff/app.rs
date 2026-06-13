@@ -38,8 +38,9 @@ fn open_tui_writer() -> io::Result<Box<dyn Write + Send>> {
 use super::annotation::{AnnotationEditor, AnnotationEditorResult};
 use super::coordinates::{extract_selected_text, PanelLayout};
 use super::git::{
-    get_current_branch, load_file_diffs, load_pr_file_diffs, load_single_commit_diffs,
+    get_current_branch, load_file_diffs, load_pr_file_diffs, load_single_commit_diffs, DiffRefs,
 };
+use super::viewed_store;
 use super::highlight;
 use super::render::{
     render_diff, render_empty_state, truncate_path, FilePickerItem, KeyBind, KeyBindSection, Modal,
@@ -293,6 +294,21 @@ fn sync_viewed_files_from_github(pr_info: &PrInfo, state: &mut AppState) {
     }
 }
 
+/// Write current viewed-state to the local store, if persistence is active for
+/// this diff (set up once in `run_app_internal`).
+fn persist_viewed(target: &Option<(std::path::PathBuf, String)>, state: &AppState) {
+    if let Some((common_dir, key)) = target {
+        viewed_store::save(
+            common_dir,
+            key,
+            &viewed_store::ViewedEntry {
+                files: state.viewed_filenames(),
+                hunks: state.viewed_hunks.clone(),
+            },
+        );
+    }
+}
+
 fn run_app_internal(
     options: DiffOptions,
     pr_info: Option<PrInfo>,
@@ -339,6 +355,23 @@ fn run_app_internal(
         sync_viewed_files_from_github(pr, &mut state);
         let viewed_count = state.viewed_files.len();
         spinner.success(&format!("{} files marked as viewed", viewed_count));
+    }
+
+    // Local viewed-state persistence for non-PR diffs (PR mode persists to
+    // GitHub above). Anchored at the common git-dir so it is shared across all
+    // worktrees of the repo; disabled for working-tree diffs (no stable key).
+    let viewed_persist: Option<(std::path::PathBuf, String)> = if pr_info.is_none() {
+        let refs = DiffRefs::from_options(&options, backend);
+        match (backend.common_dir(), viewed_store::diff_key(&refs, backend)) {
+            (Some(common_dir), Some(key)) => Some((common_dir, key)),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    if let Some((common_dir, key)) = &viewed_persist {
+        let entry = viewed_store::load(common_dir, key);
+        state.set_viewed_from_filenames(entry.files, entry.hunks);
     }
 
     // Now enter TUI mode. Use /dev/tty when stdout is captured so the
@@ -1657,6 +1690,7 @@ fn run_app_internal(
                                         mark_file_as_viewed_async(pr, &filename);
                                     }
                                 }
+                                persist_viewed(&viewed_persist, &state);
                             }
                         }
                         KeyCode::PageDown => {
@@ -1741,6 +1775,8 @@ fn run_app_internal(
                                                 max_scroll,
                                             );
                                         }
+
+                                        persist_viewed(&viewed_persist, &state);
                                     }
                                 }
                             }

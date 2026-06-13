@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 /// Error types for VCS operations.
@@ -131,4 +131,10 @@ pub trait VcsBackend {
 
     /// Get the name of this VCS backend ("git" or "jj").
     fn name(&self) -> &'static str;
+
+    /// Path to the shared common git-dir — the same for every worktree of a
+    /// repo — used to persist repo-local state that must be shared across
+    /// worktrees. For git: `repository.commondir()`. Returns `None` when not
+    /// applicable (e.g. jj), which disables that persistence.
+    fn common_dir(&self) -> Option<PathBuf>;
 }

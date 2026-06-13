@@ -13,6 +13,7 @@ mod sticky_lines;
 mod text_edit;
 pub mod theme;
 mod types;
+mod viewed_store;
 mod watcher;
 
 use std::collections::HashSet;

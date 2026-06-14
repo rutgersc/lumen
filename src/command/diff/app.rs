@@ -49,7 +49,7 @@ use super::render::{
 use super::state::{adjust_scroll_for_hunk, adjust_scroll_to_line, AppState, PendingKey};
 use super::theme;
 use super::types::{
-    ChangeType, CursorPosition, DiffFullscreen, DiffPanelFocus, FileStatus, FocusedPanel,
+    CursorPosition, DiffFullscreen, DiffPanelFocus, FileStatus, FocusedPanel,
     SelectionMode, SidebarItem,
 };
 use super::watcher::{setup_watcher, WatchEvent};
@@ -1787,98 +1787,13 @@ fn run_app_internal(
                         }
                         KeyCode::Char('i') => {
                             if !state.file_diffs.is_empty() {
-                                let file_index = state.current_file;
-                                let diff = &state.file_diffs[file_index];
-                                let filename = diff.filename.clone();
-
-                                if state.selection.is_active()
-                                    && !matches!(state.selection.mode, SelectionMode::None)
-                                {
-                                    // Tier 1: Active selection (line or character) → line-range annotation
-                                    // Both line-mode and character-mode selections create full-line annotations
-                                    let panel = state.selection.panel;
-                                    let sel_start =
-                                        state.selection.anchor.line.min(state.selection.head.line);
-                                    let sel_end =
-                                        state.selection.anchor.line.max(state.selection.head.line);
-
-                                    state.ensure_cache();
-                                    let sbs = state.side_by_side_ref();
-
-                                    // Resolve side_by_side indices to file line numbers
-                                    let mut start_line: Option<usize> = None;
-                                    let mut end_line: Option<usize> = None;
-                                    for idx in sel_start..=sel_end {
-                                        if let Some(dl) = sbs.get(idx) {
-                                            if let Some(n) = dl.line_number(panel) {
-                                                if start_line.is_none() {
-                                                    start_line = Some(n);
-                                                }
-                                                end_line = Some(n);
-                                            }
-                                        }
-                                    }
-
-                                    if let (Some(start), Some(end)) = (start_line, end_line) {
-                                        let target = super::state::AnnotationTarget::LineRange {
-                                            panel,
-                                            start_line: start,
-                                            end_line: end,
-                                        };
-                                        let editor = AnnotationEditor::new(filename, target);
-                                        annotation_editor = Some(editor);
-                                    }
-                                    state.clear_selection();
-                                } else if let Some(hunk_index) = state.focused_hunk {
-                                    // Tier 2: Focused hunk → line-range annotation for the hunk
-                                    let is_deleted =
-                                        !diff.old_content.is_empty() && diff.new_content.is_empty();
-                                    let hunk_panel = if is_deleted {
-                                        DiffPanelFocus::Old
-                                    } else {
-                                        DiffPanelFocus::New
+                                let diff = &state.file_diffs[state.current_file];
+                                if !diff.old_content.is_empty() {
+                                    state.diff_fullscreen = match state.diff_fullscreen {
+                                        DiffFullscreen::OldOnly => DiffFullscreen::None,
+                                        _ => DiffFullscreen::OldOnly,
                                     };
-
-                                    state.ensure_cache();
-                                    let sbs = state.side_by_side_ref();
-                                    let hunks = state.hunks_ref();
-                                    let hunk_start = hunks.get(hunk_index).copied().unwrap_or(0);
-                                    let next_hunk_start =
-                                        hunks.get(hunk_index + 1).copied().unwrap_or(sbs.len());
-
-                                    let mut actual_hunk_end = hunk_start;
-                                    for i in hunk_start..next_hunk_start {
-                                        if let Some(dl) = sbs.get(i) {
-                                            if !matches!(dl.change_type, ChangeType::Equal) {
-                                                actual_hunk_end = i;
-                                            }
-                                        }
-                                    }
-
-                                    let line_num = |dl: &super::types::DiffLine| {
-                                        dl.line_number(hunk_panel)
-                                            .or_else(|| dl.line_number(DiffPanelFocus::Old))
-                                    };
-
-                                    let start_line =
-                                        sbs.get(hunk_start).and_then(line_num).unwrap_or(1);
-                                    let end_line = sbs
-                                        .get(actual_hunk_end)
-                                        .and_then(line_num)
-                                        .unwrap_or(start_line);
-
-                                    let target = super::state::AnnotationTarget::LineRange {
-                                        panel: hunk_panel,
-                                        start_line,
-                                        end_line,
-                                    };
-                                    let editor = AnnotationEditor::new(filename, target);
-                                    annotation_editor = Some(editor);
-                                } else {
-                                    // Tier 3: No selection, no hunk → file-level annotation
-                                    let target = super::state::AnnotationTarget::File;
-                                    let editor = AnnotationEditor::new(filename, target);
-                                    annotation_editor = Some(editor);
+                                    state.mark_search_dirty();
                                 }
                             }
                         }
@@ -1997,17 +1912,14 @@ fn run_app_internal(
                             }
                         }
                         KeyCode::Char('o') => {
-                            if let Some(ref pr) = pr_info {
-                                if !state.file_diffs.is_empty() {
-                                    let filename = &state.file_diffs[state.current_file].filename;
-                                    let file_url = format!(
-                                        "https://github.com/{}/{}/pull/{}/files#diff-{}",
-                                        pr.repo_owner,
-                                        pr.repo_name,
-                                        pr.number,
-                                        generate_file_anchor(filename)
-                                    );
-                                    let _ = open_url(&file_url);
+                            if !state.file_diffs.is_empty() {
+                                let diff = &state.file_diffs[state.current_file];
+                                if !diff.new_content.is_empty() {
+                                    state.diff_fullscreen = match state.diff_fullscreen {
+                                        DiffFullscreen::NewOnly => DiffFullscreen::None,
+                                        _ => DiffFullscreen::NewOnly,
+                                    };
+                                    state.mark_search_dirty();
                                 }
                             }
                         }
@@ -2259,28 +2171,3 @@ fn run_app_internal(
     Ok(())
 }
 
-fn open_url(url: &str) -> io::Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open").arg(url).spawn()?;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open").arg(url).spawn()?;
-    }
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", url])
-            .spawn()?;
-    }
-    Ok(())
-}
-
-fn generate_file_anchor(filename: &str) -> String {
-    use sha2::{Digest, Sha256};
-
-    let mut hasher = Sha256::new();
-    hasher.update(filename.as_bytes());
-    format!("{:x}", hasher.finalize())
-}

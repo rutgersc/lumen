@@ -67,7 +67,10 @@ fn build_sidebar_visible_indices(
 }
 
 /// The target of an annotation: either a whole file or a specific line range on one panel.
+/// Construction sites were removed with the annotation-create keybinding; variants are
+/// retained for rendering any annotations still held in state.
 #[derive(Clone)]
+#[allow(dead_code)]
 pub enum AnnotationTarget {
     /// Annotation applies to the whole file
     File,

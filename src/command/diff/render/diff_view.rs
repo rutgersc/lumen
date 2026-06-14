@@ -728,19 +728,29 @@ fn apply_word_emphasis_highlight<'a>(
 const SELECTION_TINT: Color = Color::Rgb(80, 120, 180);
 const SELECTION_ALPHA: f32 = 0.4;
 
+/// How strongly the active hunk's gutter is pulled toward the focus color.
+const FOCUS_HUNK_ALPHA: f32 = 0.55;
+
+/// Blend `base` toward `tint` by `alpha`. Only meaningful for RGB colors;
+/// named colors are returned unchanged (nothing to interpolate against).
+#[inline]
+fn blend(base: Color, tint: Color, alpha: f32) -> Color {
+    match (base, tint) {
+        (Color::Rgb(br, bg, bb), Color::Rgb(tr, tg, tb)) => {
+            let r = ((br as f32) * (1.0 - alpha) + (tr as f32) * alpha) as u8;
+            let g = ((bg as f32) * (1.0 - alpha) + (tg as f32) * alpha) as u8;
+            let b = ((bb as f32) * (1.0 - alpha) + (tb as f32) * alpha) as u8;
+            Color::Rgb(r, g, b)
+        }
+        _ => base,
+    }
+}
+
 /// Blend a base background color with a selection tint.
 #[inline]
 fn blend_with_selection(base: Color) -> Color {
     match base {
-        Color::Rgb(br, bg, bb) => {
-            let Color::Rgb(sr, sg, sb) = SELECTION_TINT else {
-                return base;
-            };
-            let r = ((br as f32) * (1.0 - SELECTION_ALPHA) + (sr as f32) * SELECTION_ALPHA) as u8;
-            let g = ((bg as f32) * (1.0 - SELECTION_ALPHA) + (sg as f32) * SELECTION_ALPHA) as u8;
-            let b = ((bb as f32) * (1.0 - SELECTION_ALPHA) + (sb as f32) * SELECTION_ALPHA) as u8;
-            Color::Rgb(r, g, b)
-        }
+        Color::Rgb(..) => blend(base, SELECTION_TINT, SELECTION_ALPHA),
         _ => SELECTION_TINT,
     }
 }
@@ -1963,6 +1973,17 @@ pub fn render_diff(
                 }
                 if style.new_bg.is_some() {
                     style.new_bg = Some(bg);
+                }
+            }
+            if in_focused {
+                // Mark the active hunk by tinting only the gutter (line-number column)
+                // toward the focus color on both panels — a bar down the hunk that
+                // leaves the code area's green/red untouched for readability.
+                let tint = t.ui.border_focused;
+                for c in [&mut style.old_gutter_bg, &mut style.new_gutter_bg] {
+                    if let Some(color) = *c {
+                        *c = Some(blend(color, tint, FOCUS_HUNK_ALPHA));
+                    }
                 }
             }
 

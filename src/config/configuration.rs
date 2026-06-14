@@ -31,6 +31,12 @@ pub struct LumenConfig {
     pub theme: Option<String>,
 
     #[serde(default)]
+    pub theme_dark: Option<String>,
+
+    #[serde(default)]
+    pub theme_light: Option<String>,
+
+    #[serde(default)]
     pub wrap: Option<bool>,
 }
 
@@ -129,6 +135,8 @@ impl LumenConfig {
             api_key,
             draft: config.draft,
             theme: config.theme,
+            theme_dark: config.theme_dark,
+            theme_light: config.theme_light,
             wrap: config.wrap,
         })
     }
@@ -155,6 +163,8 @@ impl Default for LumenConfig {
             api_key: default_api_key(),
             draft: default_draft_config(),
             theme: None,
+            theme_dark: None,
+            theme_light: None,
             wrap: None,
         }
     }

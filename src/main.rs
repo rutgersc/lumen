@@ -141,6 +141,8 @@ async fn run() -> Result<(), LumenError> {
                 file,
                 watch,
                 theme: theme.or(config.theme.clone()),
+                theme_dark: config.theme_dark.clone(),
+                theme_light: config.theme_light.clone(),
                 stacked,
                 focus,
                 origin,

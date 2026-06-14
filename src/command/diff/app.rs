@@ -316,7 +316,11 @@ fn run_app_internal(
     stacked_commits: Option<Vec<StackedCommitInfo>>,
     backend: &dyn VcsBackend,
 ) -> io::Result<()> {
-    theme::init(options.theme.as_deref());
+    theme::init(
+        options.theme.as_deref(),
+        options.theme_dark.as_deref(),
+        options.theme_light.as_deref(),
+    );
     highlight::init();
 
     // Initialize state before TUI so we can sync viewed files

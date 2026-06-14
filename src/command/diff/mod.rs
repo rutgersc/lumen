@@ -33,6 +33,8 @@ pub struct DiffOptions {
     pub file: Option<Vec<String>>,
     pub watch: bool,
     pub theme: Option<String>,
+    pub theme_dark: Option<String>,
+    pub theme_light: Option<String>,
     pub stacked: bool,
     pub focus: Option<String>,
     pub origin: Option<String>,

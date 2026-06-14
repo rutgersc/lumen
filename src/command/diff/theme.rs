@@ -253,13 +253,6 @@ impl Theme {
         }
     }
 
-    pub fn from_mode(mode: ThemeMode) -> Self {
-        match mode {
-            ThemeMode::Dark => Self::dark(),
-            ThemeMode::Light => Self::light(),
-        }
-    }
-
     pub fn from_preset(preset: ThemePreset) -> Self {
         match preset {
             ThemePreset::DefaultDark => Self::dark(),
@@ -826,26 +819,54 @@ impl Theme {
     }
 }
 
-pub fn init(config_theme: Option<&str>) {
-    // Priority: config file > env var > OS auto-detect
+fn resolve_preset(name: Option<&str>, fallback: ThemePreset) -> Theme {
+    match name {
+        Some(name) => match name.parse::<ThemePreset>() {
+            Ok(preset) => Theme::from_preset(preset),
+            Err(err) => {
+                eprintln!("\x1b[33mwarning:\x1b[0m {}", err);
+                Theme::from_preset(fallback)
+            }
+        },
+        None => Theme::from_preset(fallback),
+    }
+}
+
+// When no theme is pinned, follow the terminal: use the configured dark/light
+// preset for the detected mode, falling back to lumen's built-in defaults.
+fn detect_theme(theme_dark: Option<&str>, theme_light: Option<&str>) -> Theme {
+    match ThemeMode::detect() {
+        ThemeMode::Dark => resolve_preset(theme_dark, ThemePreset::DefaultDark),
+        ThemeMode::Light => resolve_preset(theme_light, ThemePreset::DefaultLight),
+    }
+}
+
+pub fn init(config_theme: Option<&str>, theme_dark: Option<&str>, theme_light: Option<&str>) {
+    // Priority: pinned theme (config > env) > per-mode auto-detect (config > env > built-in default)
     let theme_name = config_theme
         .map(|s| s.to_string())
         .or_else(|| std::env::var("LUMEN_THEME").ok());
+    let theme_dark = theme_dark
+        .map(|s| s.to_string())
+        .or_else(|| std::env::var("LUMEN_THEME_DARK").ok());
+    let theme_light = theme_light
+        .map(|s| s.to_string())
+        .or_else(|| std::env::var("LUMEN_THEME_LIGHT").ok());
 
     let theme = if let Some(name) = theme_name {
         match name.parse::<ThemePreset>() {
             Ok(preset) => Theme::from_preset(preset),
             Err(err) => {
                 eprintln!("\x1b[33mwarning:\x1b[0m {}", err);
-                Theme::from_mode(ThemeMode::detect())
+                detect_theme(theme_dark.as_deref(), theme_light.as_deref())
             }
         }
     } else {
-        Theme::from_mode(ThemeMode::detect())
+        detect_theme(theme_dark.as_deref(), theme_light.as_deref())
     };
     let _ = THEME.set(theme);
 }
 
 pub fn get() -> &'static Theme {
-    THEME.get_or_init(|| Theme::from_mode(ThemeMode::detect()))
+    THEME.get_or_init(|| detect_theme(None, None))
 }
